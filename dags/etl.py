@@ -1,14 +1,15 @@
 from airflow import DAG
-from airflow.providers.http.operators.http import SimpleHttpOperator
+from airflow.providers.http.operators.http import HttpOperator
 from airflow.decorators import task
 from airflow.providers.postgres.hooks.postgres import PostgresHook
-from airflow.utils.dates import days_ago
+# from airflow.utils.dates import days_ago
+from datetime import datetime, timedelta
 import json
 
 with DAG(
     dag_id='nasa_apod_postgres',
-    start_date=days_ago(1),
-    schedule_interval='@daily',
+    start_date=datetime.now() - timedelta(days=1),
+    schedule='@daily',
     catchup=False
 ) as dag:
     
@@ -35,14 +36,17 @@ with DAG(
         postgres_hook.run(create_table_query)
 
 
+
     # step:2 extract NASA API Data(APOD)-Astronomy Picture of the Day
+
+    
    # vm9ozXb1mIqKb6VWAi0jRj3GXL5aHDHhw8hfvuq7
-    extract_apod=SimpleHttpOperator(
+    extract_apod=HttpOperator(
         task_id='extract_apod',
-        http_conn_id='nasa_id', # connection id defined in Airflow for NASA setup
+        http_conn_id='nasa_api', # connection id defined in Airflow for NASA setup
         endpoint='planetary/apod', # NASA API endpoint for APOD
         method='GET',
-        data={"api_key":"{{conn.nasa_api.extra_dejson.api_key}}"}, # using API key from the connection
+        data={"api_key":"{{ conn.nasa_api.extra_dejson.api_key }}"}, # using API key from the connection
         response_filter=lambda response:response.json(), # Convert response to json
         
     )
@@ -79,3 +83,11 @@ with DAG(
     # step:5 Verify the data DBViewer
 
     # step:6 Task Dependencies
+    # Extract
+    create_table() >> extract_apod
+    api_response=extract_apod.output
+    # Transform
+    transformed_data=transform_apod_data(api_response)
+    # Load
+    load_data_to_postgres(transformed_data)
+
