@@ -47,8 +47,34 @@ with DAG(
         
     )
     # step:3 transform the data(pick the information that needed to be saved)
-
+    @task
+    def transform_apod_data(response):
+        apod_data={
+            'title' : response.get('title',''),
+            'explanation' : response.get('explanation',''),
+            'url' : response.get('url',''),
+            'date' : response.get('date',''),
+            'media_type' : response.get('media_type',''),
+        }
+        return apod_data
+    
     # step:4 loadthe data into Postgres Sql
+    @task
+    def load_data_to_postgres(apod_data):
+        postgres_hook=PostgresHook(postgres_conn_id='my_postgres_connection')
+
+        insert_query="""
+        INSERT INTO apod_data (title, explanation, url, date, media_type)
+        VALUES (%s, %s, %s, %s, %s)
+        """
+
+        postgres_hook.run(insert_query, parameters=(
+            apod_data['title'],
+            apod_data['explanation'],
+            apod_data['url'],
+            apod_data['date'],
+            apod_data['media_type'],
+        ))
 
     # step:5 Verify the data DBViewer
 
